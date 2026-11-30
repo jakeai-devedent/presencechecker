@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react';
 import { CheckCircle2, Search, Trash2, UserCheck, Volume2 } from 'lucide-react';
-import { AttendanceRecord } from '../types/attendance';
+import { getCopy } from '../i18n';
+import { AttendanceRecord, UiLanguage } from '../types/attendance';
 
 interface AttendanceLogProps {
   records: AttendanceRecord[];
+  language: UiLanguage;
   variant: 'sidebar' | 'full';
   onRemoveRecord: (id: string) => void;
   onClearAll: () => void;
@@ -13,6 +15,7 @@ interface AttendanceLogProps {
 
 export function AttendanceLog({
   records,
+  language,
   variant,
   onRemoveRecord,
   onClearAll,
@@ -22,6 +25,9 @@ export function AttendanceLog({
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedPerson, setSelectedPerson] = useState<string>('all');
   const [confirmClear, setConfirmClear] = useState(false);
+
+  const t = getCopy(language);
+  const locale = language === 'ko' ? 'ko-KR' : 'en-US';
 
   const uniquePeople = useMemo(() => {
     const set = new Set<string>();
@@ -43,14 +49,14 @@ export function AttendanceLog({
   }, [records, searchQuery, selectedPerson]);
 
   const formatTime = (ts: number) =>
-    new Date(ts).toLocaleTimeString([], {
+    new Date(ts).toLocaleTimeString(locale, {
       hour: '2-digit',
       minute: '2-digit',
       second: '2-digit',
     });
 
   const formatDate = (ts: number) =>
-    new Date(ts).toLocaleDateString([], {
+    new Date(ts).toLocaleDateString(locale, {
       month: 'short',
       day: 'numeric',
     });
@@ -61,10 +67,10 @@ export function AttendanceLog({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-3.5">
         <div>
           <h2 className="font-display text-base font-semibold text-slate-900">
-            {variant === 'sidebar' ? "Today's Attendance" : 'Attendance Ledger'}
+            {variant === 'sidebar' ? t.log.todaysTitle : t.log.ledgerTitle}
           </h2>
           <p className="text-xs text-slate-500 font-mono tabular-nums">
-            {records.length} {records.length === 1 ? 'check-in' : 'check-ins'} recorded
+            {t.log.countLabel(records.length)}
           </p>
         </div>
 
@@ -81,14 +87,14 @@ export function AttendanceLog({
                   }}
                   className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-rose-700 cursor-pointer whitespace-nowrap"
                 >
-                  Confirm Clear
+                  {t.log.confirmClear}
                 </button>
                 <button
                   type="button"
                   onClick={() => setConfirmClear(false)}
                   className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 cursor-pointer whitespace-nowrap"
                 >
-                  Cancel
+                  {t.log.cancel}
                 </button>
               </div>
             ) : (
@@ -98,7 +104,7 @@ export function AttendanceLog({
                 className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 hover:text-rose-600 cursor-pointer whitespace-nowrap"
               >
                 <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Clear Log</span>
+                <span>{t.log.clearLog}</span>
               </button>
             )}
           </div>
@@ -117,7 +123,7 @@ export function AttendanceLog({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search recognized name or class..."
+              placeholder={t.log.searchPlaceholder}
               className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none"
             />
           </div>
@@ -133,7 +139,7 @@ export function AttendanceLog({
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                All ({records.length})
+                {t.log.all} ({records.length})
               </button>
               {uniquePeople.map((person) => (
                 <button
@@ -161,10 +167,10 @@ export function AttendanceLog({
             <UserCheck className="h-5 w-5" aria-hidden="true" />
           </div>
           <h3 className="font-display text-sm font-semibold text-slate-900">
-            No attendance check-ins yet
+            {t.log.emptyTitle}
           </h3>
           <p className="mt-1 max-w-xs text-xs leading-relaxed text-slate-500">
-            Start the camera or upload a photo. When a face matches your Teachable Machine model, attendance is logged automatically.
+            {t.log.emptyDesc}
           </p>
           {variant === 'full' && onStartCheckIn && (
             <button
@@ -172,18 +178,16 @@ export function AttendanceLog({
               onClick={onStartCheckIn}
               className="mt-4 rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-800 cursor-pointer"
             >
-              Go to Check-In Terminal
+              {t.log.goToTerminal}
             </button>
           )}
         </div>
       ) : filteredRecords.length === 0 ? (
         <div className="flex flex-1 flex-col items-center justify-center px-6 py-12 text-center">
           <p className="text-sm font-medium text-slate-700">
-            No matching check-ins
+            {t.log.noMatchesTitle}
           </p>
-          <p className="mt-1 text-xs text-slate-500">
-            Try clearing your search or selecting All people.
-          </p>
+          <p className="mt-1 text-xs text-slate-500">{t.log.noMatchesDesc}</p>
         </div>
       ) : variant === 'sidebar' ? (
         <div className="flex-1 divide-y divide-slate-100 overflow-y-auto max-h-[560px]">
@@ -228,8 +232,8 @@ export function AttendanceLog({
                 <button
                   type="button"
                   onClick={() => onReplayGreeting(record.displayName)}
-                  title={`Say hello to ${record.displayName}`}
-                  aria-label={`Say hello to ${record.displayName}`}
+                  title={t.log.sayHelloTo(record.displayName)}
+                  aria-label={t.log.sayHelloTo(record.displayName)}
                   className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-emerald-700 cursor-pointer"
                 >
                   <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -237,8 +241,8 @@ export function AttendanceLog({
                 <button
                   type="button"
                   onClick={() => onRemoveRecord(record.id)}
-                  title="Delete entry"
-                  aria-label="Delete entry"
+                  title={t.log.deleteEntry}
+                  aria-label={t.log.deleteEntry}
                   className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-rose-600 cursor-pointer"
                 >
                   <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -252,12 +256,12 @@ export function AttendanceLog({
           <table className="w-full border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-500">
-                <th className="py-3 pl-5 pr-3">Person</th>
-                <th className="px-3 py-3">Model Class</th>
-                <th className="px-3 py-3">Source</th>
-                <th className="px-3 py-3 text-right">Confidence</th>
-                <th className="px-3 py-3 text-right">Date &amp; Time</th>
-                <th className="py-3 pl-3 pr-5 text-right">Actions</th>
+                <th className="py-3 pl-5 pr-3">{t.log.colPerson}</th>
+                <th className="px-3 py-3">{t.log.colClass}</th>
+                <th className="px-3 py-3">{t.log.colSource}</th>
+                <th className="px-3 py-3 text-right">{t.log.colConfidence}</th>
+                <th className="px-3 py-3 text-right">{t.log.colDateTime}</th>
+                <th className="py-3 pl-3 pr-5 text-right">{t.log.colActions}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -292,7 +296,9 @@ export function AttendanceLog({
                     {record.rawLabel}
                   </td>
                   <td className="px-3 py-3 text-xs text-slate-500">
-                    {record.source === 'webcam' ? 'Webcam' : 'Photo Upload'}
+                    {record.source === 'webcam'
+                      ? t.log.sourceWebcam
+                      : t.log.sourcePhoto}
                   </td>
                   <td className="px-3 py-3 text-right font-mono text-xs font-medium text-emerald-700 tabular-nums">
                     {(record.confidence * 100).toFixed(1)}%
@@ -305,7 +311,7 @@ export function AttendanceLog({
                       <button
                         type="button"
                         onClick={() => onReplayGreeting(record.displayName)}
-                        title={`Say hello to ${record.displayName}`}
+                        title={t.log.sayHelloTo(record.displayName)}
                         className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-emerald-700 cursor-pointer"
                       >
                         <Volume2 className="h-4 w-4" aria-hidden="true" />
@@ -313,7 +319,7 @@ export function AttendanceLog({
                       <button
                         type="button"
                         onClick={() => onRemoveRecord(record.id)}
-                        title="Delete entry"
+                        title={t.log.deleteEntry}
                         className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-rose-600 cursor-pointer"
                       >
                         <Trash2 className="h-4 w-4" aria-hidden="true" />

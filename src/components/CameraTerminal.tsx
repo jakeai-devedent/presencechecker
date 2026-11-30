@@ -12,6 +12,7 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
+import { getCopy } from '../i18n';
 import {
   AppSettings,
   AttendanceRecord,
@@ -20,6 +21,7 @@ import {
   ModelStatus,
   Prediction,
 } from '../types/attendance';
+import { buildGreetingMessage, resolveGreetingLang } from '../utils/speech';
 
 interface CameraTerminalProps {
   videoRef: React.RefObject<HTMLVideoElement | null>;
@@ -83,6 +85,9 @@ export function CameraTerminal({
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
+  const t = getCopy(settings.language);
+  const locale = settings.language === 'ko' ? 'ko-KR' : 'en-US';
+
   const exitFullscreen = () => {
     setIsFullscreen(false);
     if (typeof document !== 'undefined' && document.fullscreenElement) {
@@ -108,7 +113,6 @@ export function CameraTerminal({
 
     const handleFullscreenChange = () => {
       if (!document.fullscreenElement) {
-        // Keep viewport fullscreen only if native fullscreen was exited via browser UI
         setIsFullscreen(false);
       }
     };
@@ -130,24 +134,35 @@ export function CameraTerminal({
   };
 
   const modelIdShort =
-    settings.modelUrl.replace(/\/+$/, '').split('/').pop() || 'Model';
+    settings.modelUrl.replace(/\/+$/, '').split('/').pop() || t.terminal.modelPrefix;
 
   const syncSuffix = isSyncing
-    ? ' · Syncing updates...'
+    ? ` · ${t.terminal.syncingUpdates}`
     : settings.autoSyncEnabled
-      ? ' · Auto-sync on'
+      ? ` · ${t.terminal.autoSyncOn}`
       : '';
 
   const statusText =
     modelStatus === 'loading'
-      ? 'Loading Teachable Machine model...'
+      ? t.terminal.loadingModel
       : modelStatus === 'error'
-        ? 'Model failed to load'
+        ? t.terminal.modelFailed
         : cameraStatus === 'active'
-          ? `Camera active · Model ${modelIdShort}${syncSuffix}`
+          ? `${t.terminal.cameraActive} · ${t.terminal.modelPrefix} ${modelIdShort}${syncSuffix}`
           : testedPhotoUrl
-            ? `Photo check-in · Model ${modelIdShort}${syncSuffix}`
-            : `Model ready · ${modelIdShort}${syncSuffix}`;
+            ? `${t.terminal.photoCheckIn} · ${t.terminal.modelPrefix} ${modelIdShort}${syncSuffix}`
+            : `${t.terminal.modelReady} · ${modelIdShort}${syncSuffix}`;
+
+  const greetingBannerText = latestGreeting
+    ? buildGreetingMessage(
+        latestGreeting.displayName,
+        resolveGreetingLang(
+          latestGreeting.displayName,
+          settings.ttsLanguage,
+          settings.language
+        )
+      )
+    : '';
 
   return (
     <section className="flex flex-col rounded-xl border border-slate-200 bg-white overflow-hidden">
@@ -155,7 +170,7 @@ export function CameraTerminal({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-3.5">
         <div className="min-w-0">
           <h2 className="font-display text-base font-semibold text-slate-900">
-            Face Recognition Check-In
+            {t.terminal.title}
           </h2>
           <p className="text-xs text-slate-500 truncate">{statusText}</p>
         </div>
@@ -164,7 +179,7 @@ export function CameraTerminal({
           <button
             type="button"
             onClick={onToggleVoice}
-            title={settings.voiceEnabled ? 'Mute voice greeting' : 'Enable voice greeting'}
+            title={settings.voiceEnabled ? t.terminal.muted : t.terminal.voiceOn}
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
           >
             {settings.voiceEnabled ? (
@@ -172,7 +187,7 @@ export function CameraTerminal({
             ) : (
               <VolumeX className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
             )}
-            <span>{settings.voiceEnabled ? 'Voice On' : 'Muted'}</span>
+            <span>{settings.voiceEnabled ? t.terminal.voiceOn : t.terminal.muted}</span>
           </button>
 
           <input
@@ -189,17 +204,17 @@ export function CameraTerminal({
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
           >
             <ImageUp className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
-            <span>Test Photo</span>
+            <span>{t.terminal.testPhoto}</span>
           </button>
 
           <button
             type="button"
             onClick={enterFullscreen}
-            title="Full screen camera"
+            title={t.terminal.fullScreen}
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
           >
             <Maximize2 className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
-            <span>Full Screen</span>
+            <span>{t.terminal.fullScreen}</span>
           </button>
 
           {cameraStatus === 'active' ? (
@@ -209,7 +224,7 @@ export function CameraTerminal({
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-100 px-3.5 py-2 text-xs font-medium text-slate-900 transition-colors hover:bg-slate-200 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
             >
               <CameraOff className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Stop Camera</span>
+              <span>{t.terminal.stopCamera}</span>
             </button>
           ) : (
             <button
@@ -220,7 +235,9 @@ export function CameraTerminal({
             >
               <Camera className="h-3.5 w-3.5" aria-hidden="true" />
               <span>
-                {cameraStatus === 'requesting' ? 'Starting...' : 'Start Camera'}
+                {cameraStatus === 'requesting'
+                  ? t.terminal.starting
+                  : t.terminal.startCamera}
               </span>
             </button>
           )}
@@ -242,7 +259,7 @@ export function CameraTerminal({
             <div className="pointer-events-auto flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
                 <p className="font-display text-base font-semibold text-white">
-                  Face Recognition Check-In
+                  {t.terminal.title}
                 </p>
                 <p className="text-xs text-slate-300 truncate">{statusText}</p>
               </div>
@@ -258,7 +275,9 @@ export function CameraTerminal({
                   ) : (
                     <VolumeX className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
                   )}
-                  <span>{settings.voiceEnabled ? 'Voice On' : 'Muted'}</span>
+                  <span>
+                    {settings.voiceEnabled ? t.terminal.voiceOn : t.terminal.muted}
+                  </span>
                 </button>
 
                 {cameraStatus === 'active' ? (
@@ -268,7 +287,7 @@ export function CameraTerminal({
                     className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-slate-900/75 px-3.5 py-2 text-xs font-medium text-white backdrop-blur-sm hover:bg-slate-900 whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <CameraOff className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Stop Camera</span>
+                    <span>{t.terminal.stopCamera}</span>
                   </button>
                 ) : (
                   <button
@@ -279,7 +298,9 @@ export function CameraTerminal({
                   >
                     <Camera className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>
-                      {cameraStatus === 'requesting' ? 'Starting...' : 'Start Camera'}
+                      {cameraStatus === 'requesting'
+                        ? t.terminal.starting
+                        : t.terminal.startCamera}
                     </span>
                   </button>
                 )}
@@ -290,12 +311,13 @@ export function CameraTerminal({
                   className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3.5 py-2 text-xs font-medium text-slate-900 hover:bg-slate-100 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Exit Full Screen</span>
+                  <span>{t.terminal.exitFullScreen}</span>
                 </button>
               </div>
             </div>
           </div>
         )}
+
         {/* Live Video Element */}
         <video
           ref={videoRef}
@@ -324,17 +346,19 @@ export function CameraTerminal({
               }`}
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Clear Photo</span>
+              <span>{t.terminal.clearPhoto}</span>
             </button>
           </div>
         )}
 
-        {/* Corner Framing Reticle (only when live or photo visible) */}
+        {/* Corner Framing Reticle */}
         {(cameraStatus === 'active' || testedPhotoUrl) && (
           <div
             aria-hidden="true"
             className={`pointer-events-none absolute ${
-              isFullscreen ? 'inset-x-8 top-20 bottom-24 sm:inset-x-14' : 'inset-6 sm:inset-10'
+              isFullscreen
+                ? 'inset-x-8 top-20 bottom-24 sm:inset-x-14'
+                : 'inset-6 sm:inset-10'
             }`}
           >
             <div className="absolute left-0 top-0 h-6 w-6 border-l-2 border-t-2 border-white/45 rounded-tl-sm" />
@@ -353,19 +377,17 @@ export function CameraTerminal({
                   <RotateCcw className="h-5 w-5 animate-spin" aria-hidden="true" />
                 </div>
                 <p className="font-display text-base font-semibold text-white">
-                  Loading Face Recognition Model
+                  {t.terminal.loadingTitle}
                 </p>
-                <p className="text-sm text-slate-400">
-                  Fetching weights and class labels from Teachable Machine.
-                </p>
+                <p className="text-sm text-slate-400">{t.terminal.loadingDesc}</p>
               </div>
             ) : modelStatus === 'error' ? (
               <div className="max-w-md space-y-3">
                 <p className="font-display text-base font-semibold text-white">
-                  Unable to Load Model
+                  {t.terminal.errorTitle}
                 </p>
                 <p className="text-sm text-rose-300">
-                  {modelError || 'Check that the Teachable Machine URL is public and reachable.'}
+                  {modelError || t.terminal.errorFallback}
                 </p>
                 <div className="flex items-center justify-center gap-2 pt-1">
                   <button
@@ -373,14 +395,14 @@ export function CameraTerminal({
                     onClick={onRetryModel}
                     className="rounded-lg bg-white px-4 py-2 text-xs font-medium text-slate-900 hover:bg-slate-100 cursor-pointer"
                   >
-                    Retry Load
+                    {t.terminal.retryLoad}
                   </button>
                   <button
                     type="button"
                     onClick={onOpenModelSource}
                     className="rounded-lg border border-slate-700 px-4 py-2 text-xs font-medium text-slate-200 hover:bg-slate-800 cursor-pointer"
                   >
-                    Model Source
+                    {t.terminal.modelSource}
                   </button>
                 </div>
               </div>
@@ -392,14 +414,13 @@ export function CameraTerminal({
                 <div className="space-y-1.5">
                   <h3 className="font-display text-base font-semibold text-white">
                     {cameraStatus === 'denied'
-                      ? 'Camera Access Blocked'
+                      ? t.terminal.cameraBlockedTitle
                       : cameraStatus === 'unavailable'
-                        ? 'No Camera Detected'
-                        : 'Ready for Face Check-In'}
+                        ? t.terminal.noCameraTitle
+                        : t.terminal.readyTitle}
                   </h3>
                   <p className="text-sm text-slate-400 leading-relaxed">
-                    {cameraError ||
-                      'Start your webcam to detect faces automatically, or test recognition with an uploaded photo.'}
+                    {cameraError || t.terminal.readyDesc}
                   </p>
                 </div>
                 <div className="flex items-center justify-center gap-2.5">
@@ -409,7 +430,7 @@ export function CameraTerminal({
                     className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-emerald-500 whitespace-nowrap cursor-pointer"
                   >
                     <Camera className="h-4 w-4" aria-hidden="true" />
-                    <span>Start Camera</span>
+                    <span>{t.terminal.startCamera}</span>
                   </button>
                   <button
                     type="button"
@@ -417,7 +438,7 @@ export function CameraTerminal({
                     className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-900 px-4 py-2.5 text-sm font-medium text-slate-200 transition-colors hover:bg-slate-800 whitespace-nowrap cursor-pointer"
                   >
                     <ImageUp className="h-4 w-4" aria-hidden="true" />
-                    <span>Test Photo</span>
+                    <span>{t.terminal.testPhoto}</span>
                   </button>
                 </div>
               </div>
@@ -436,7 +457,7 @@ export function CameraTerminal({
               {holdCandidate && !latestGreeting && (
                 <div className="rounded-lg border border-white/15 bg-slate-900/90 p-3 backdrop-blur-sm">
                   <div className="flex items-center justify-between text-xs font-medium text-white mb-2">
-                    <span>Verifying {holdCandidate.displayName}...</span>
+                    <span>{t.terminal.verifying(holdCandidate.displayName)}</span>
                     <span className="font-mono tabular-nums text-emerald-400">
                       {(holdCandidate.confidence * 100).toFixed(0)}%
                     </span>
@@ -444,7 +465,9 @@ export function CameraTerminal({
                   <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-700">
                     <div
                       className="h-full bg-emerald-500 transition-transform duration-75 origin-left"
-                      style={{ transform: `scaleX(${Math.min(1, holdCandidate.progress)})` }}
+                      style={{
+                        transform: `scaleX(${Math.min(1, holdCandidate.progress)})`,
+                      }}
                     />
                   </div>
                 </div>
@@ -454,10 +477,10 @@ export function CameraTerminal({
               {cooldownRemaining && !latestGreeting && !holdCandidate && (
                 <div className="flex items-center justify-between rounded-lg border border-white/15 bg-slate-900/85 px-3.5 py-2.5 text-xs text-slate-200 backdrop-blur-sm">
                   <span>
-                    {cooldownRemaining.displayName} already checked in
+                    {t.terminal.alreadyCheckedIn(cooldownRemaining.displayName)}
                   </span>
                   <span className="font-mono tabular-nums text-slate-400">
-                    Ready in {cooldownRemaining.secondsLeft}s
+                    {t.terminal.readyIn(cooldownRemaining.secondsLeft)}
                   </span>
                 </div>
               )}
@@ -471,15 +494,21 @@ export function CameraTerminal({
                     </div>
                     <div className="min-w-0">
                       <p className="font-display text-base font-semibold tracking-tight text-white">
-                        Hello, {latestGreeting.displayName}! Attendance checked!
+                        {greetingBannerText}
                       </p>
                       <p className="text-xs text-emerald-200/90 font-mono tabular-nums">
-                        {new Date(latestGreeting.timestamp).toLocaleTimeString([], {
-                          hour: '2-digit',
-                          minute: '2-digit',
-                          second: '2-digit',
-                        })}{' '}
-                        · {(latestGreeting.confidence * 100).toFixed(1)}% match
+                        {new Date(latestGreeting.timestamp).toLocaleTimeString(
+                          locale,
+                          {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                            second: '2-digit',
+                          }
+                        )}{' '}
+                        ·{' '}
+                        {t.terminal.matchPct(
+                          (latestGreeting.confidence * 100).toFixed(1)
+                        )}
                       </p>
                     </div>
                   </div>
@@ -490,12 +519,12 @@ export function CameraTerminal({
                       className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/30 bg-emerald-900/70 px-3 py-1.5 text-xs font-medium text-emerald-100 hover:bg-emerald-800 cursor-pointer"
                     >
                       <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Say Hello</span>
+                      <span>{t.terminal.sayHello}</span>
                     </button>
                     <button
                       type="button"
                       onClick={onDismissGreeting}
-                      aria-label="Dismiss greeting"
+                      aria-label={t.terminal.dismiss}
                       className="rounded-lg p-1.5 text-emerald-200 hover:bg-emerald-900/80 hover:text-white cursor-pointer"
                     >
                       <X className="h-4 w-4" aria-hidden="true" />
@@ -516,7 +545,13 @@ export function CameraTerminal({
                       pred.probability >= settings.confidenceThreshold;
                     return (
                       <span key={pred.className} className="font-mono tabular-nums">
-                        <span className={active ? 'font-semibold text-emerald-400' : 'text-slate-300'}>
+                        <span
+                          className={
+                            active
+                              ? 'font-semibold text-emerald-400'
+                              : 'text-slate-300'
+                          }
+                        >
                           {name}
                         </span>{' '}
                         {pct}%
@@ -534,10 +569,13 @@ export function CameraTerminal({
       <div className="border-t border-slate-200 bg-white px-5 py-4">
         <div className="mb-3 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs text-slate-500">
-            <span className="font-medium text-slate-700">Live Classification</span>
+            <span className="font-medium text-slate-700">
+              {t.terminal.liveClassification}
+            </span>
             <span aria-hidden="true">·</span>
             <span className="font-mono tabular-nums">
-              Threshold {(settings.confidenceThreshold * 100).toFixed(0)}%
+              {t.terminal.threshold}{' '}
+              {(settings.confidenceThreshold * 100).toFixed(0)}%
             </span>
           </div>
           <button
@@ -546,7 +584,7 @@ export function CameraTerminal({
             className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 cursor-pointer"
           >
             <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Attendance Settings</span>
+            <span>{t.terminal.attendanceSettings}</span>
           </button>
         </div>
 
@@ -554,7 +592,7 @@ export function CameraTerminal({
           classLabels.length > 0 ? (
             <div className="space-y-2">
               <p className="text-xs text-slate-500">
-                Loaded model classes:{' '}
+                {t.terminal.loadedClasses}{' '}
                 <span className="font-medium text-slate-800">
                   {classLabels
                     .map((l) => classConfigs[l]?.displayName || l)
@@ -562,14 +600,14 @@ export function CameraTerminal({
                 </span>
               </p>
               <p className="text-xs text-slate-400">
-                Start the camera or upload a photo to view live confidence scores.
+                {t.terminal.emptyConfidenceHint}
               </p>
             </div>
           ) : (
             <p className="text-xs text-slate-400">
               {modelStatus === 'ready'
-                ? 'Start the camera or upload a photo to view live class confidence scores.'
-                : 'Waiting for model classes...'}
+                ? t.terminal.emptyConfidenceHint
+                : t.terminal.waitingClasses}
             </p>
           )
         ) : (
@@ -599,7 +637,9 @@ export function CameraTerminal({
                         </span>
                       )}
                       {!isTarget && (
-                        <span className="text-slate-400">· Ignored</span>
+                        <span className="text-slate-400">
+                          · {t.terminal.ignored}
+                        </span>
                       )}
                     </div>
                     <span
@@ -613,7 +653,6 @@ export function CameraTerminal({
                     </span>
                   </div>
                   <div className="relative h-2 w-full overflow-hidden rounded-full bg-slate-100">
-                    {/* Threshold tick mark */}
                     {isTarget && (
                       <div
                         aria-hidden="true"

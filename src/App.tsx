@@ -15,7 +15,12 @@ import {
   ModelStatus,
   Prediction,
 } from './types/attendance';
-import { playConfirmationChime, speakGreeting } from './utils/speech';
+import { getCopy } from './i18n';
+import {
+  playConfirmationChime,
+  prewarmGreetingAudio,
+  speakGreeting,
+} from './utils/speech';
 import { exportAttendanceCsv } from './utils/csv';
 
 const DEFAULT_MODEL_URL =
@@ -27,9 +32,18 @@ const STORAGE_KEYS = {
   classes: 'presencecheck_classes_v1',
 };
 
+const DEFAULT_UI_LANGUAGE =
+  typeof navigator !== 'undefined' &&
+  navigator.language.toLowerCase().startsWith('ko')
+    ? 'ko'
+    : 'en';
+
 const DEFAULT_SETTINGS: AppSettings = {
   modelUrl: DEFAULT_MODEL_URL,
   autoSyncEnabled: true,
+  language: DEFAULT_UI_LANGUAGE,
+  ttsLanguage: 'auto',
+  ttsVoice: 'Kore',
   confidenceThreshold: 0.85,
   holdDurationMs: 800,
   cooldownSeconds: 15,
@@ -474,11 +488,68 @@ export default function App() {
         playConfirmationChime();
       }
       if (settings.voiceEnabled) {
-        speakGreeting(displayName);
+        speakGreeting(displayName, {
+          ttsLanguage: settings.ttsLanguage,
+          uiLanguage: settings.language,
+          voiceName: settings.ttsVoice,
+        });
       }
     },
-    [currentClassConfigs, settings.soundChimeEnabled, settings.voiceEnabled]
+    [
+      currentClassConfigs,
+      settings.soundChimeEnabled,
+      settings.voiceEnabled,
+      settings.ttsLanguage,
+      settings.language,
+      settings.ttsVoice,
+    ]
   );
+
+  const handleSpeakGreeting = useCallback(
+    (name: string) => {
+      return speakGreeting(name, {
+        ttsLanguage: settings.ttsLanguage,
+        uiLanguage: settings.language,
+        voiceName: settings.ttsVoice,
+      });
+    },
+    [settings.ttsLanguage, settings.language, settings.ttsVoice]
+  );
+
+  // Pre-warm natural Gemini TTS audio for active class labels so check-in playback is instant
+  useEffect(() => {
+    if (modelStatus !== 'ready' || !settings.voiceEnabled) {
+      return;
+    }
+
+    const targets = classLabels
+      .map((label) => currentClassConfigs[label])
+      .filter((cfg) => cfg && cfg.isCheckInTarget)
+      .map((cfg) => (cfg.displayName || cfg.rawLabel).trim())
+      .filter(Boolean);
+
+    if (targets.length === 0) return;
+
+    const timer = window.setTimeout(() => {
+      targets.slice(0, 6).forEach((name) => {
+        prewarmGreetingAudio(name, {
+          ttsLanguage: settings.ttsLanguage,
+          uiLanguage: settings.language,
+          voiceName: settings.ttsVoice,
+        });
+      });
+    }, 500);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    modelStatus,
+    classLabels,
+    currentClassConfigs,
+    settings.voiceEnabled,
+    settings.ttsLanguage,
+    settings.language,
+    settings.ttsVoice,
+  ]);
 
   const startCamera = useCallback(async () => {
     setCameraError(null);
@@ -489,7 +560,9 @@ export default function App() {
     ) {
       setCameraStatus('unavailable');
       setCameraError(
-        'Camera API is not available in this browser context. Try testing with a photo.'
+        settings.language === 'ko'
+          ? '이 브라우저 환경에서 카메라 API를 사용할 수 없습니다. 사진 테스트를 이용해 보세요.'
+          : 'Camera API is not available in this browser context. Try testing with a photo.'
       );
       return;
     }
@@ -531,16 +604,20 @@ export default function App() {
       if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
         setCameraStatus('denied');
         setCameraError(
-          'Camera permission was denied. Allow camera access in your browser bar or test with a photo.'
+          settings.language === 'ko'
+            ? '카메라 권한이 거부되었습니다. 브라우저 주소창에서 권한을 허용하거나 사진 테스트를 이용하세요.'
+            : 'Camera permission was denied. Allow camera access in your browser bar or test with a photo.'
         );
       } else {
         setCameraStatus('unavailable');
         setCameraError(
-          'No webcam could be opened. Connect a camera or use Test Photo to run recognition.'
+          settings.language === 'ko'
+            ? '웹캠을 열 수 없습니다. 카메라를 연결하거나 사진 테스트를 이용해 보세요.'
+            : 'No webcam could be opened. Connect a camera or use Test Photo to run recognition.'
         );
       }
     }
-  }, []);
+  }, [settings.language]);
 
   // Re-attach live MediaStream to the newly mounted <video> whenever returning to Detection view
   useEffect(() => {
@@ -834,16 +911,52 @@ export default function App() {
     };
   }, [records]);
 
+  const t = getCopy(settings.language);
+  const locale = settings.language === 'ko' ? 'ko-KR' : 'en-US';
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <Header
         activeView={activeView}
+        language={settings.language}
         onSelectView={setActiveView}
         recordCount={records.length}
-        onExportCsv={() => exportAttendanceCsv(records)}
+        onExportCsv={() => exportAttendanceCsv(records, settings.language)}
       />
 
       <main className="mx-auto max-w-[1360px] px-6 py-6 space-y-6">
+        {/* Compact Workspace Language Switcher */}
+        <div className="flex items-center justify-end">
+          <div
+            role="group"
+            aria-label="Language"
+            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white p-1"
+          >
+            <button
+              type="button"
+              onClick={() => handleUpdateSettings({ language: 'ko' })}
+              className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                settings.language === 'ko'
+                  ? 'bg-slate-900 text-white'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              한국어
+            </button>
+            <button
+              type="button"
+              onClick={() => handleUpdateSettings({ language: 'en' })}
+              className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                settings.language === 'en'
+                  ? 'bg-slate-900 text-white'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              EN
+            </button>
+          </div>
+        </div>
+
         {activeView === 'terminal' && (
           <>
             {/* 4-column Summary Metric Strip */}
@@ -853,7 +966,7 @@ export default function App() {
             >
               <div className="rounded-xl border border-slate-200 bg-white px-5 py-4">
                 <p className="text-xs font-medium text-slate-500">
-                  Checked In Today
+                  {t.summary.checkedInToday}
                 </p>
                 <p className="mt-1.5 font-display text-2xl font-bold text-slate-900 font-mono tabular-nums">
                   {summaryStats.todayCount}
@@ -862,7 +975,7 @@ export default function App() {
 
               <div className="rounded-xl border border-slate-200 bg-white px-5 py-4">
                 <p className="text-xs font-medium text-slate-500">
-                  Unique Faces
+                  {t.summary.uniqueFaces}
                 </p>
                 <p className="mt-1.5 font-display text-2xl font-bold text-slate-900 font-mono tabular-nums">
                   {summaryStats.uniqueCount}
@@ -871,37 +984,38 @@ export default function App() {
 
               <div className="rounded-xl border border-slate-200 bg-white px-5 py-4">
                 <p className="text-xs font-medium text-slate-500">
-                  Latest Check-In
+                  {t.summary.latestCheckIn}
                 </p>
                 <p className="mt-1.5 font-display text-lg font-semibold text-slate-900 truncate">
                   {summaryStats.latest
                     ? summaryStats.latest.displayName
-                    : 'Waiting for face'}
+                    : t.summary.waitingForFace}
                 </p>
                 <p className="text-xs text-slate-400 font-mono tabular-nums">
                   {summaryStats.latest
                     ? new Date(summaryStats.latest.timestamp).toLocaleTimeString(
-                        [],
+                        locale,
                         {
                           hour: '2-digit',
                           minute: '2-digit',
                           second: '2-digit',
                         }
                       )
-                    : 'No records yet'}
+                    : t.summary.noRecordsYet}
                 </p>
               </div>
 
               <div className="rounded-xl border border-slate-200 bg-white px-5 py-4">
                 <p className="text-xs font-medium text-slate-500">
-                  Verification Rule
+                  {t.summary.verificationRule}
                 </p>
                 <p className="mt-1.5 font-display text-2xl font-bold text-slate-900 font-mono tabular-nums">
                   {(settings.confidenceThreshold * 100).toFixed(0)}%
                 </p>
                 <p className="text-xs text-slate-400 font-mono tabular-nums">
-                  {(settings.holdDurationMs / 1000).toFixed(1)}s hold ·{' '}
-                  {settings.cooldownSeconds}s cooldown
+                  {(settings.holdDurationMs / 1000).toFixed(1)}s{' '}
+                  {t.summary.holdShort} · {settings.cooldownSeconds}s{' '}
+                  {t.summary.cooldownShort}
                 </p>
               </div>
             </section>
@@ -933,7 +1047,7 @@ export default function App() {
                       voiceEnabled: !settings.voiceEnabled,
                     })
                   }
-                  onReplayGreeting={speakGreeting}
+                  onReplayGreeting={handleSpeakGreeting}
                   onDismissGreeting={() => setLatestGreeting(null)}
                   onOpenAttendanceSettings={() =>
                     setActiveView('attendance-settings')
@@ -946,10 +1060,11 @@ export default function App() {
               <div className="lg:col-span-5">
                 <AttendanceLog
                   records={records}
+                  language={settings.language}
                   variant="sidebar"
                   onRemoveRecord={handleRemoveRecord}
                   onClearAll={handleClearAll}
-                  onReplayGreeting={speakGreeting}
+                  onReplayGreeting={handleSpeakGreeting}
                 />
               </div>
             </div>
@@ -959,10 +1074,11 @@ export default function App() {
         {activeView === 'log' && (
           <AttendanceLog
             records={records}
+            language={settings.language}
             variant="full"
             onRemoveRecord={handleRemoveRecord}
             onClearAll={handleClearAll}
-            onReplayGreeting={speakGreeting}
+            onReplayGreeting={handleSpeakGreeting}
             onStartCheckIn={() => setActiveView('terminal')}
           />
         )}
@@ -974,7 +1090,7 @@ export default function App() {
             classConfigs={currentClassConfigs}
             onUpdateSettings={handleUpdateSettings}
             onUpdateClassConfig={handleUpdateClassConfig}
-            onTestVoice={speakGreeting}
+            onTestVoice={handleSpeakGreeting}
             onOpenModelSource={() => setActiveView('model-source')}
           />
         )}

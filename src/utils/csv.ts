@@ -1,4 +1,4 @@
-import { AttendanceRecord } from '../types/attendance';
+import { AttendanceRecord, UiLanguage } from '../types/attendance';
 
 function escapeCsvCell(value: string): string {
   if (/[",\n\r]/.test(value)) {
@@ -7,19 +7,26 @@ function escapeCsvCell(value: string): string {
   return value;
 }
 
-export function exportAttendanceCsv(records: AttendanceRecord[]): void {
-  const headers = [
-    'ID',
-    'Name',
-    'Model Class',
-    'Date',
-    'Time',
-    'Confidence (%)',
-    'Source',
-  ];
+export function exportAttendanceCsv(
+  records: AttendanceRecord[],
+  language: UiLanguage = 'en'
+): void {
+  const headers =
+    language === 'ko'
+      ? ['ID', '이름', '모델 클래스', '날짜', '시간', '신뢰도 (%)', '방식']
+      : ['ID', 'Name', 'Model Class', 'Date', 'Time', 'Confidence (%)', 'Source'];
 
   const rows = records.map((record) => {
     const dt = new Date(record.timestamp);
+    const sourceText =
+      language === 'ko'
+        ? record.source === 'webcam'
+          ? '웹캠'
+          : '사진 업로드'
+        : record.source === 'webcam'
+          ? 'Webcam'
+          : 'Photo Upload';
+
     return [
       record.id,
       record.displayName,
@@ -27,13 +34,14 @@ export function exportAttendanceCsv(records: AttendanceRecord[]): void {
       dt.toLocaleDateString('en-CA'),
       dt.toLocaleTimeString('en-US', { hour12: false }),
       (record.confidence * 100).toFixed(1),
-      record.source === 'webcam' ? 'Webcam' : 'Photo Upload',
+      sourceText,
     ]
       .map((cell) => escapeCsvCell(String(cell)))
       .join(',');
   });
 
-  const csvContent = [headers.join(','), ...rows].join('\n');
+  // Prepend UTF-8 BOM so Excel opens Korean characters cleanly
+  const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
 

@@ -1,8 +1,10 @@
 import { Download } from 'lucide-react';
-import { ActiveView } from '../types/attendance';
+import { getCopy } from '../i18n';
+import { ActiveView, UiLanguage } from '../types/attendance';
 
 interface HeaderProps {
   activeView: ActiveView;
+  language: UiLanguage;
   onSelectView: (view: ActiveView) => void;
   recordCount: number;
   onExportCsv: () => void;
@@ -10,15 +12,18 @@ interface HeaderProps {
 
 export function Header({
   activeView,
+  language,
   onSelectView,
   recordCount,
   onExportCsv,
 }: HeaderProps) {
+  const t = getCopy(language);
+
   const navItems: { id: ActiveView; label: string }[] = [
-    { id: 'terminal', label: 'Detection' },
-    { id: 'log', label: 'Attendance Log' },
-    { id: 'attendance-settings', label: 'Attendance Settings' },
-    { id: 'model-source', label: 'Model Source' },
+    { id: 'terminal', label: t.nav.detection },
+    { id: 'log', label: t.nav.log },
+    { id: 'attendance-settings', label: t.nav.attendanceSettings },
+    { id: 'model-source', label: t.nav.modelSource },
   ];
 
   return (
@@ -69,7 +74,7 @@ export function Header({
             className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white transition-colors duration-150 hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
           >
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Export CSV</span>
+            <span>{t.nav.exportCsv}</span>
           </button>
         </div>
       </div>

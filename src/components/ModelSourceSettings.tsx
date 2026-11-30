@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { RefreshCw, RotateCcw } from 'lucide-react';
+import { getCopy } from '../i18n';
 import { AppSettings, ModelStatus } from '../types/attendance';
 
 interface ModelSourceSettingsProps {
@@ -44,12 +45,13 @@ export function ModelSourceSettings({
   onSyncNow,
 }: ModelSourceSettingsProps) {
   const [urlInput, setUrlInput] = useState(settings.modelUrl);
+  const t = getCopy(settings.language);
+  const locale = settings.language === 'ko' ? 'ko-KR' : 'en-US';
 
   useEffect(() => {
     setUrlInput(settings.modelUrl);
   }, [settings.modelUrl]);
 
-  // Automatically sync when the user edits or pastes a valid Teachable Machine URL
   useEffect(() => {
     const trimmed = urlInput.trim();
     if (!trimmed || !isValidHttpUrl(trimmed)) {
@@ -83,21 +85,21 @@ export function ModelSourceSettings({
   };
 
   const lastCheckedStr = lastSyncedAt
-    ? new Date(lastSyncedAt).toLocaleTimeString([], {
+    ? new Date(lastSyncedAt).toLocaleTimeString(locale, {
         hour: '2-digit',
         minute: '2-digit',
         second: '2-digit',
       })
-    : 'Not checked yet';
+    : t.modelSource.notCheckedYet;
 
   const remoteExportedStr = modelTimestamp
-    ? new Date(modelTimestamp).toLocaleString([], {
+    ? new Date(modelTimestamp).toLocaleString(locale, {
         month: 'short',
         day: 'numeric',
         hour: '2-digit',
         minute: '2-digit',
       })
-    : 'Unknown';
+    : t.modelSource.unknown;
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -106,11 +108,9 @@ export function ModelSourceSettings({
         <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="font-display text-base font-semibold text-slate-900">
-              Teachable Machine Model Source
+              {t.modelSource.title}
             </h2>
-            <p className="mt-1 text-xs text-slate-500">
-              Changes to the URL or remote Teachable Machine exports sync automatically.
-            </p>
+            <p className="mt-1 text-xs text-slate-500">{t.modelSource.desc}</p>
           </div>
           <button
             type="button"
@@ -126,7 +126,9 @@ export function ModelSourceSettings({
               }`}
               aria-hidden="true"
             />
-            <span>{isSyncing ? 'Syncing...' : 'Sync Now'}</span>
+            <span>
+              {isSyncing ? t.modelSource.syncing : t.modelSource.syncNow}
+            </span>
           </button>
         </div>
 
@@ -146,7 +148,7 @@ export function ModelSourceSettings({
               className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3.5 py-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Default</span>
+              <span>{t.modelSource.defaultBtn}</span>
             </button>
           )}
         </form>
@@ -154,21 +156,24 @@ export function ModelSourceSettings({
         <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-4">
           <div className="space-y-0.5 text-xs text-slate-500">
             <p className="font-mono tabular-nums">
-              Last checked: <span className="text-slate-800">{lastCheckedStr}</span>
+              {t.modelSource.lastChecked}{' '}
+              <span className="text-slate-800">{lastCheckedStr}</span>
             </p>
             <p>
               {settings.autoSyncEnabled
-                ? 'Polls every 8s and on tab focus for updated Teachable Machine weights or labels.'
-                : 'Automatic background polling is paused.'}
+                ? t.modelSource.pollingActive
+                : t.modelSource.pollingPaused}
             </p>
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0">
-            <span className="text-xs font-medium text-slate-700">Auto-Sync</span>
+            <span className="text-xs font-medium text-slate-700">
+              {t.modelSource.autoSync}
+            </span>
             <button
               type="button"
               role="switch"
-              aria-label="Auto-Sync Model Source"
+              aria-label={t.modelSource.autoSync}
               aria-checked={settings.autoSyncEnabled}
               onClick={() =>
                 onUpdateSettings({
@@ -195,42 +200,44 @@ export function ModelSourceSettings({
       <section className="rounded-xl border border-slate-200 bg-white p-6 space-y-4 lg:col-span-5">
         <div>
           <h2 className="font-display text-base font-semibold text-slate-900">
-            Synced Model Details
+            {t.modelSource.detailsTitle}
           </h2>
           <p className="mt-1 text-xs text-slate-500">
-            Live metadata fetched directly from Teachable Machine storage.
+            {t.modelSource.detailsDesc}
           </p>
         </div>
 
         <dl className="divide-y divide-slate-100 border-t border-slate-100 text-xs">
           <div className="flex items-center justify-between gap-4 py-3">
-            <dt className="text-slate-500">Status</dt>
+            <dt className="text-slate-500">{t.modelSource.status}</dt>
             <dd className="font-medium text-slate-900">
               {modelStatus === 'ready'
-                ? 'Ready'
+                ? t.modelSource.statusReady
                 : modelStatus === 'loading'
-                  ? 'Loading...'
+                  ? t.modelSource.statusLoading
                   : modelStatus === 'error'
-                    ? 'Load Error'
-                    : 'Idle'}
+                    ? t.modelSource.statusError
+                    : t.modelSource.statusIdle}
             </dd>
           </div>
           <div className="flex items-center justify-between gap-4 py-3">
-            <dt className="text-slate-500">Remote Export Timestamp</dt>
+            <dt className="text-slate-500">{t.modelSource.exportTimestamp}</dt>
             <dd className="font-mono tabular-nums text-slate-900">
               {remoteExportedStr}
             </dd>
           </div>
           <div className="flex items-center justify-between gap-4 py-3">
-            <dt className="text-slate-500">Class Count</dt>
+            <dt className="text-slate-500">{t.modelSource.classCount}</dt>
             <dd className="font-mono tabular-nums text-slate-900">
               {classLabels.length}
             </dd>
           </div>
           <div className="py-3 space-y-1.5">
-            <dt className="text-slate-500">Detected Remote Classes</dt>
+            <dt className="text-slate-500">{t.modelSource.detectedClasses}</dt>
             <dd className="font-mono text-slate-900">
-              {classLabels.length > 0 ? classLabels.join(' · ') : 'None'}
+              {classLabels.length > 0
+                ? classLabels.join(' · ')
+                : t.modelSource.none}
             </dd>
           </div>
         </dl>

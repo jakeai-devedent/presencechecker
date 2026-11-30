@@ -1,3 +1,9 @@
+export type UiLanguage = 'ko' | 'en';
+
+export type TtsLanguageMode = 'auto' | 'ko' | 'en';
+
+export type TtsVoiceName = 'Kore' | 'Zephyr' | 'Puck' | 'Charon' | 'Fenrir';
+
 export interface Prediction {
   className: string;
   probability: number;
@@ -22,6 +28,9 @@ export interface AttendanceRecord {
 export interface AppSettings {
   modelUrl: string;
   autoSyncEnabled: boolean;
+  language: UiLanguage;
+  ttsLanguage: TtsLanguageMode;
+  ttsVoice: TtsVoiceName;
   confidenceThreshold: number; // 0.60 - 0.98
   holdDurationMs: number; // 300 - 2500
   cooldownSeconds: number; // 5 - 120
