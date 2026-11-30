@@ -151,6 +151,8 @@ export const TRANSLATIONS = {
       mirrorWebcamDesc: 'Flip video horizontally to match Teachable Machine',
       testVoice: 'Test Voice Greeting',
       testingVoice: 'Generating Voice...',
+      voiceFallbackNotice:
+        'Natural AI voice server was unavailable, so browser fallback speech was played:',
     },
     modelSource: {
       title: 'Teachable Machine Model Source',
@@ -298,6 +300,8 @@ export const TRANSLATIONS = {
       mirrorWebcamDesc: 'Teachable Machine 학습 화면과 동일하게 좌우 반전합니다',
       testVoice: '음성 인사 테스트',
       testingVoice: '음성 생성 중...',
+      voiceFallbackNotice:
+        '자연스러운 AI 음성 서버 응답에 실패해 브라우저 기본 음성으로 재생했습니다:',
     },
     modelSource: {
       title: 'Teachable Machine 모델 소스',

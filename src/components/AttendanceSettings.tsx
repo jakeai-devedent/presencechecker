@@ -8,7 +8,11 @@ import {
   TtsModelId,
   TtsVoiceName,
 } from '../types/attendance';
-import { buildGreetingMessage, resolveGreetingLang } from '../utils/speech';
+import {
+  buildGreetingMessage,
+  resolveGreetingLang,
+  SpeakResult,
+} from '../utils/speech';
 
 interface AttendanceSettingsProps {
   settings: AppSettings;
@@ -16,7 +20,7 @@ interface AttendanceSettingsProps {
   classConfigs: Record<string, ClassConfig>;
   onUpdateSettings: (partial: Partial<AppSettings>) => void;
   onUpdateClassConfig: (rawLabel: string, partial: Partial<ClassConfig>) => void;
-  onTestVoice: (sampleName: string) => Promise<void> | void;
+  onTestVoice: (sampleName: string) => Promise<SpeakResult | void> | void;
   onOpenModelSource: () => void;
 }
 
@@ -30,6 +34,9 @@ export function AttendanceSettings({
   onOpenModelSource,
 }: AttendanceSettingsProps) {
   const [testingVoice, setTestingVoice] = useState(false);
+  const [voiceFallbackError, setVoiceFallbackError] = useState<string | null>(
+    null
+  );
   const t = getCopy(settings.language);
 
   const firstActiveName =
@@ -50,8 +57,12 @@ export function AttendanceSettings({
 
   const handleTestClick = async () => {
     setTestingVoice(true);
+    setVoiceFallbackError(null);
     try {
-      await onTestVoice(firstActiveName);
+      const result = await onTestVoice(firstActiveName);
+      if (result && result.source === 'browser') {
+        setVoiceFallbackError(result.error || 'Fallback active');
+      }
     } finally {
       setTestingVoice(false);
     }
@@ -450,6 +461,12 @@ export function AttendanceSettings({
               : t.attendanceSettings.testVoice}
           </span>
         </button>
+
+        {voiceFallbackError && (
+          <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+            {t.attendanceSettings.voiceFallbackNotice} {voiceFallbackError}
+          </p>
+        )}
       </section>
     </div>
   );

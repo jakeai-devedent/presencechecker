@@ -25,48 +25,71 @@ export function buildGreetingMessage(name: string, lang: 'ko' | 'en'): string {
   return `Hello, ${name}! Attendance checked!`;
 }
 
+export interface SpeakResult {
+  source: 'gemini' | 'browser' | 'cancelled';
+  model?: string;
+  error?: string;
+}
+
+interface TtsFetchResult {
+  dataUrl: string | null;
+  model?: string;
+  error?: string;
+}
+
 // Client-side cache of synthesized WAV data URLs keyed by `${ttsModel}:${voice}:${lang}:${text}`
 const audioDataCache = new Map<string, string>();
-const pendingFetchCache = new Map<string, Promise<string | null>>();
+const pendingFetchCache = new Map<string, Promise<TtsFetchResult>>();
 let activeAudioElement: HTMLAudioElement | null = null;
 let speechRequestSeq = 0;
 
-async function fetchGeminiTtsDataUrl(
+async function fetchGeminiTtsResult(
   text: string,
   ttsModel: TtsModelId,
   voiceName: TtsVoiceName,
   lang: 'ko' | 'en'
-): Promise<string | null> {
+): Promise<TtsFetchResult> {
   const key = `${ttsModel}:${voiceName}:${lang}:${text}`;
   const cached = audioDataCache.get(key);
-  if (cached) return cached;
+  if (cached) return { dataUrl: cached, model: ttsModel };
 
   const inflight = pendingFetchCache.get(key);
   if (inflight) return inflight;
 
-  const promise = (async () => {
+  const promise = (async (): Promise<TtsFetchResult> => {
     try {
       const res = await fetch('/api/tts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text, ttsModel, voiceName, lang }),
       });
-      if (!res.ok) {
-        return null;
-      }
-      const data = (await res.json()) as {
+      const data = (await res.json().catch(() => ({}))) as {
         audioBase64?: string;
         mimeType?: string;
+        model?: string;
+        error?: string;
       };
+      if (!res.ok) {
+        return {
+          dataUrl: null,
+          error: data.error || `HTTP ${res.status}`,
+        };
+      }
       if (!data.audioBase64) {
-        return null;
+        return {
+          dataUrl: null,
+          error: 'No audio data returned by server.',
+        };
       }
       const mime = data.mimeType || 'audio/wav';
       const dataUrl = `data:${mime};base64,${data.audioBase64}`;
       audioDataCache.set(key, dataUrl);
-      return dataUrl;
-    } catch {
-      return null;
+      return { dataUrl, model: data.model || ttsModel };
+    } catch (err) {
+      return {
+        dataUrl: null,
+        error: err instanceof Error ? err.message : 'Network error',
+      };
     } finally {
       pendingFetchCache.delete(key);
     }
@@ -126,7 +149,7 @@ export async function prewarmGreetingAudio(
     options.uiLanguage
   );
   const text = buildGreetingMessage(name, lang);
-  await fetchGeminiTtsDataUrl(text, options.ttsModel, options.voiceName, lang);
+  await fetchGeminiTtsResult(text, options.ttsModel, options.voiceName, lang);
 }
 
 export async function speakGreeting(
@@ -137,7 +160,7 @@ export async function speakGreeting(
     uiLanguage?: UiLanguage;
     voiceName?: TtsVoiceName;
   }
-): Promise<void> {
+): Promise<SpeakResult> {
   const ttsLanguage = options?.ttsLanguage ?? 'auto';
   const ttsModel = options?.ttsModel ?? 'gemini-3.8-flash-tts';
   const uiLanguage = options?.uiLanguage ?? 'ko';
@@ -165,28 +188,31 @@ export async function speakGreeting(
     }
   }
 
-  const dataUrl = await fetchGeminiTtsDataUrl(
+  const ttsResult = await fetchGeminiTtsResult(
     text,
     ttsModel,
     voiceName,
     lang
   );
   if (mySeq !== speechRequestSeq) {
-    return;
+    return { source: 'cancelled' };
   }
 
-  if (dataUrl) {
+  let playbackError = ttsResult.error;
+  if (ttsResult.dataUrl) {
     try {
-      const audio = new Audio(dataUrl);
+      const audio = new Audio(ttsResult.dataUrl);
       activeAudioElement = audio;
       await audio.play();
-      return;
-    } catch {
-      // Fall back to Web Speech API if HTMLAudioElement playback is blocked
+      return { source: 'gemini', model: ttsResult.model };
+    } catch (err) {
+      playbackError =
+        err instanceof Error ? err.message : 'Browser audio playback blocked.';
     }
   }
 
   speakWithBrowserFallback(text, lang);
+  return { source: 'browser', error: playbackError };
 }
 
 export function playConfirmationChime(): void {
