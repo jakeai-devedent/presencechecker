@@ -43,6 +43,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   autoSyncEnabled: true,
   language: DEFAULT_UI_LANGUAGE,
   ttsLanguage: 'auto',
+  ttsModel: 'gemini-3.8-flash-tts',
   ttsVoice: 'Kore',
   confidenceThreshold: 0.85,
   holdDurationMs: 800,
@@ -492,6 +493,7 @@ export default function App() {
           ttsLanguage: settings.ttsLanguage,
           uiLanguage: settings.language,
           voiceName: settings.ttsVoice,
+          ttsModel: settings.ttsModel,
         });
       }
     },
@@ -502,6 +504,7 @@ export default function App() {
       settings.ttsLanguage,
       settings.language,
       settings.ttsVoice,
+      settings.ttsModel,
     ]
   );
 
@@ -511,9 +514,15 @@ export default function App() {
         ttsLanguage: settings.ttsLanguage,
         uiLanguage: settings.language,
         voiceName: settings.ttsVoice,
+        ttsModel: settings.ttsModel,
       });
     },
-    [settings.ttsLanguage, settings.language, settings.ttsVoice]
+    [
+      settings.ttsLanguage,
+      settings.language,
+      settings.ttsVoice,
+      settings.ttsModel,
+    ]
   );
 
   // Pre-warm natural Gemini TTS audio for active class labels so check-in playback is instant
@@ -536,6 +545,7 @@ export default function App() {
           ttsLanguage: settings.ttsLanguage,
           uiLanguage: settings.language,
           voiceName: settings.ttsVoice,
+          ttsModel: settings.ttsModel,
         });
       });
     }, 500);
@@ -549,6 +559,7 @@ export default function App() {
     settings.ttsLanguage,
     settings.language,
     settings.ttsVoice,
+    settings.ttsModel,
   ]);
 
   const startCamera = useCallback(async () => {

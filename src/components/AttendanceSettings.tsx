@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Volume2 } from 'lucide-react';
-import { getCopy, TTS_VOICES } from '../i18n';
+import { getCopy, TTS_MODELS, TTS_VOICES } from '../i18n';
 import {
   AppSettings,
   ClassConfig,
   TtsLanguageMode,
+  TtsModelId,
   TtsVoiceName,
 } from '../types/attendance';
 import { buildGreetingMessage, resolveGreetingLang } from '../utils/speech';
@@ -214,6 +215,31 @@ export function AttendanceSettings({
               <option value="auto">{t.attendanceSettings.ttsLangAuto}</option>
               <option value="ko">{t.attendanceSettings.ttsLangKo}</option>
               <option value="en">{t.attendanceSettings.ttsLangEn}</option>
+            </select>
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="tts-model-select"
+              className="block text-xs font-medium text-slate-700"
+            >
+              {t.attendanceSettings.ttsModel}
+            </label>
+            <select
+              id="tts-model-select"
+              value={settings.ttsModel}
+              onChange={(e) =>
+                onUpdateSettings({
+                  ttsModel: e.target.value as TtsModelId,
+                })
+              }
+              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-emerald-600 focus:outline-none cursor-pointer"
+            >
+              {TTS_MODELS.map((model) => (
+                <option key={model.id} value={model.id}>
+                  {settings.language === 'ko' ? model.labelKo : model.labelEn}
+                </option>
+              ))}
             </select>
           </div>
 

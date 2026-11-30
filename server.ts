@@ -9,6 +9,10 @@ const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT) || 3000;
 const ALLOWED_VOICES = new Set(['Kore', 'Zephyr', 'Puck', 'Charon', 'Fenrir']);
+const ALLOWED_TTS_MODELS = new Set([
+  'gemini-3.8-flash-tts',
+  'gemini-3.8-flash-lite-tts',
+]);
 const MAX_CACHE_ENTRIES = 120;
 const ttsCache = new Map<string, string>();
 
@@ -28,6 +32,41 @@ function getAiClient(): GoogleGenAI {
   return aiClient;
 }
 
+async function synthesizeWithModel(
+  ai: GoogleGenAI,
+  model: string,
+  text: string,
+  style: string,
+  voiceName: string
+): Promise<string | undefined> {
+  const response = await ai.models.generateContent({
+    model,
+    contents: [
+      {
+        role: 'user',
+        parts: [
+          {
+            text,
+            speechMetadata: {
+              style,
+            },
+          },
+        ],
+      },
+    ],
+    config: {
+      responseModalities: ['AUDIO'],
+      speechConfig: {
+        voiceConfig: {
+          prebuiltVoiceConfig: { voiceName },
+        },
+      },
+    },
+  });
+
+  return response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+}
+
 async function startServer() {
   const app = express();
   app.use(express.json({ limit: '64kb' }));
@@ -36,6 +75,10 @@ async function startServer() {
     const rawText = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
     const rawVoice =
       typeof req.body?.voiceName === 'string' ? req.body.voiceName.trim() : 'Kore';
+    const rawModel =
+      typeof req.body?.ttsModel === 'string'
+        ? req.body.ttsModel.trim()
+        : 'gemini-3.8-flash-tts';
     const lang = req.body?.lang === 'ko' ? 'ko' : 'en';
 
     if (!rawText || rawText.length > 240) {
@@ -51,11 +94,19 @@ async function startServer() {
     }
 
     const voiceName = ALLOWED_VOICES.has(rawVoice) ? rawVoice : 'Kore';
-    const cacheKey = `${voiceName}:${lang}:${rawText}`;
+    const primaryModel = ALLOWED_TTS_MODELS.has(rawModel)
+      ? rawModel
+      : 'gemini-3.8-flash-tts';
+    const cacheKey = `${primaryModel}:${voiceName}:${lang}:${rawText}`;
 
     const cached = ttsCache.get(cacheKey);
     if (cached) {
-      res.json({ audioBase64: cached, mimeType: 'audio/wav', cached: true });
+      res.json({
+        audioBase64: cached,
+        mimeType: 'audio/wav',
+        model: primaryModel,
+        cached: true,
+      });
       return;
     }
 
@@ -63,36 +114,34 @@ async function startServer() {
       const ai = getAiClient();
       const style =
         lang === 'ko'
-          ? 'Warm, natural, polite Korean receptionist greeting with a friendly and clear tone'
-          : 'Warm, natural, friendly receptionist greeting with clear pronunciation';
+          ? 'Speak like a warm, friendly native Korean person in natural everyday conversation, with smooth pacing, gentle intonation, and a soft polite ending—never robotic.'
+          : 'Speak like a warm, natural, friendly human host in relaxed conversation, with smooth phrasing and clear pronunciation.';
 
-      const response = await ai.models.generateContent({
-        model: 'gemini-3.8-flash-lite-tts',
-        contents: [
-          {
-            role: 'user',
-            parts: [
-              {
-                text: rawText,
-                speechMetadata: {
-                  style,
-                },
-              },
-            ],
-          },
-        ],
-        config: {
-          responseModalities: ['AUDIO'],
-          speechConfig: {
-            voiceConfig: {
-              prebuiltVoiceConfig: { voiceName },
-            },
-          },
-        },
-      });
+      let usedModel = primaryModel;
+      let base64Audio: string | undefined;
 
-      const base64Audio =
-        response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+      try {
+        base64Audio = await synthesizeWithModel(
+          ai,
+          primaryModel,
+          rawText,
+          style,
+          voiceName
+        );
+      } catch (primaryErr) {
+        if (primaryModel === 'gemini-3.8-flash-tts') {
+          usedModel = 'gemini-3.8-flash-lite-tts';
+          base64Audio = await synthesizeWithModel(
+            ai,
+            usedModel,
+            rawText,
+            style,
+            voiceName
+          );
+        } else {
+          throw primaryErr;
+        }
+      }
 
       if (!base64Audio) {
         res.status(502).json({ error: 'No audio data returned by TTS model.' });
@@ -107,7 +156,12 @@ async function startServer() {
       }
       ttsCache.set(cacheKey, base64Audio);
 
-      res.json({ audioBase64: base64Audio, mimeType: 'audio/wav', cached: false });
+      res.json({
+        audioBase64: base64Audio,
+        mimeType: 'audio/wav',
+        model: usedModel,
+        cached: false,
+      });
     } catch (err) {
       const message =
         err instanceof Error ? err.message : 'TTS generation failed.';

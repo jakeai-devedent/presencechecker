@@ -1,5 +1,6 @@
 import {
   TtsLanguageMode,
+  TtsModelId,
   TtsVoiceName,
   UiLanguage,
 } from '../types/attendance';
@@ -19,12 +20,12 @@ export function resolveGreetingLang(
 
 export function buildGreetingMessage(name: string, lang: 'ko' | 'en'): string {
   if (lang === 'ko') {
-    return `안녕하세요, ${name}님! 출석 확인되었습니다!`;
+    return `안녕하세요, ${name} 님. 출석이 확인되었습니다.`;
   }
   return `Hello, ${name}! Attendance checked!`;
 }
 
-// Client-side cache of synthesized WAV data URLs keyed by `${voice}:${lang}:${text}`
+// Client-side cache of synthesized WAV data URLs keyed by `${ttsModel}:${voice}:${lang}:${text}`
 const audioDataCache = new Map<string, string>();
 const pendingFetchCache = new Map<string, Promise<string | null>>();
 let activeAudioElement: HTMLAudioElement | null = null;
@@ -32,10 +33,11 @@ let speechRequestSeq = 0;
 
 async function fetchGeminiTtsDataUrl(
   text: string,
+  ttsModel: TtsModelId,
   voiceName: TtsVoiceName,
   lang: 'ko' | 'en'
 ): Promise<string | null> {
-  const key = `${voiceName}:${lang}:${text}`;
+  const key = `${ttsModel}:${voiceName}:${lang}:${text}`;
   const cached = audioDataCache.get(key);
   if (cached) return cached;
 
@@ -47,7 +49,7 @@ async function fetchGeminiTtsDataUrl(
       const res = await fetch('/api/tts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text, voiceName, lang }),
+        body: JSON.stringify({ text, ttsModel, voiceName, lang }),
       });
       if (!res.ok) {
         return null;
@@ -113,6 +115,7 @@ export async function prewarmGreetingAudio(
   name: string,
   options: {
     ttsLanguage: TtsLanguageMode;
+    ttsModel: TtsModelId;
     uiLanguage: UiLanguage;
     voiceName: TtsVoiceName;
   }
@@ -123,18 +126,20 @@ export async function prewarmGreetingAudio(
     options.uiLanguage
   );
   const text = buildGreetingMessage(name, lang);
-  await fetchGeminiTtsDataUrl(text, options.voiceName, lang);
+  await fetchGeminiTtsDataUrl(text, options.ttsModel, options.voiceName, lang);
 }
 
 export async function speakGreeting(
   name: string,
   options?: {
     ttsLanguage?: TtsLanguageMode;
+    ttsModel?: TtsModelId;
     uiLanguage?: UiLanguage;
     voiceName?: TtsVoiceName;
   }
 ): Promise<void> {
   const ttsLanguage = options?.ttsLanguage ?? 'auto';
+  const ttsModel = options?.ttsModel ?? 'gemini-3.8-flash-tts';
   const uiLanguage = options?.uiLanguage ?? 'ko';
   const voiceName = options?.voiceName ?? 'Kore';
 
@@ -160,7 +165,12 @@ export async function speakGreeting(
     }
   }
 
-  const dataUrl = await fetchGeminiTtsDataUrl(text, voiceName, lang);
+  const dataUrl = await fetchGeminiTtsDataUrl(
+    text,
+    ttsModel,
+    voiceName,
+    lang
+  );
   if (mySeq !== speechRequestSeq) {
     return;
   }

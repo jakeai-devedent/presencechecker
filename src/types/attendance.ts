@@ -4,6 +4,10 @@ export type TtsLanguageMode = 'auto' | 'ko' | 'en';
 
 export type TtsVoiceName = 'Kore' | 'Zephyr' | 'Puck' | 'Charon' | 'Fenrir';
 
+export type TtsModelId =
+  | 'gemini-3.8-flash-tts'
+  | 'gemini-3.8-flash-lite-tts';
+
 export interface Prediction {
   className: string;
   probability: number;
@@ -30,6 +34,7 @@ export interface AppSettings {
   autoSyncEnabled: boolean;
   language: UiLanguage;
   ttsLanguage: TtsLanguageMode;
+  ttsModel: TtsModelId;
   ttsVoice: TtsVoiceName;
   confidenceThreshold: number; // 0.60 - 0.98
   holdDurationMs: number; // 300 - 2500

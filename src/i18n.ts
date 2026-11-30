@@ -1,4 +1,21 @@
-import { TtsVoiceName, UiLanguage } from './types/attendance';
+import { TtsModelId, TtsVoiceName, UiLanguage } from './types/attendance';
+
+export const TTS_MODELS: {
+  id: TtsModelId;
+  labelEn: string;
+  labelKo: string;
+}[] = [
+  {
+    id: 'gemini-3.8-flash-tts',
+    labelEn: 'Gemini 3.8 Flash TTS · Flagship Natural',
+    labelKo: 'Gemini 3.8 Flash TTS · 플래그십 자연스러운 음성',
+  },
+  {
+    id: 'gemini-3.8-flash-lite-tts',
+    labelEn: 'Gemini 3.8 Flash Lite TTS · Fast',
+    labelKo: 'Gemini 3.8 Flash Lite TTS · 빠른 응답',
+  },
+];
 
 export const TTS_VOICES: {
   id: TtsVoiceName;
@@ -122,6 +139,7 @@ export const TRANSLATIONS = {
       ttsLangAuto: 'Auto (Name / UI)',
       ttsLangKo: 'Korean (한국어)',
       ttsLangEn: 'English',
+      ttsModel: 'TTS Voice Model',
       ttsVoice: 'Natural Voice',
       confidenceThreshold: 'Confidence Threshold',
       holdTime: 'Verification Hold Time',
@@ -268,6 +286,7 @@ export const TRANSLATIONS = {
       ttsLangAuto: '자동 (이름/화면 언어 맞춤)',
       ttsLangKo: '한국어',
       ttsLangEn: 'English',
+      ttsModel: '음성 생성 모델',
       ttsVoice: '음성 목소리',
       confidenceThreshold: '인식 신뢰도 기준',
       holdTime: '확인 유지 시간',
